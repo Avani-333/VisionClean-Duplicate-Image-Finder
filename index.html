@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>VisionClean – Duplicate Image Finder</title>
+
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f4f6f8;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+    }
+
+    .container {
+      background: white;
+      width: 900px;
+      padding: 30px;
+      border-radius: 10px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+    }
+
+    h1 { text-align: center; }
+    .subtitle { text-align: center; color: #555; margin-bottom: 20px; }
+
+    .drop-area {
+      border: 2px dashed #007bff;
+      padding: 40px;
+      text-align: center;
+      cursor: pointer;
+      border-radius: 8px;
+    }
+
+    input[type="file"] { display: none; }
+
+    button {
+      margin-top: 15px;
+      padding: 12px 25px;
+      font-size: 16px;
+      background: #007bff;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    button:disabled { background: #aaa; }
+
+    .section {
+      margin-top: 25px;
+    }
+
+    .images {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    img {
+      width: 120px;
+      border-radius: 6px;
+      border: 2px solid #ccc;
+    }
+
+    .duplicate img {
+      border-color: red;
+    }
+  </style>
+</head>
+
+<body>
+<div class="container">
+  <h1>VisionClean – Duplicate Image Finder</h1>
+
+  <div class="subtitle">Duplicate Image Detection System</div>
+
+
+  <label class="drop-area">
+    <p id="fileText">Click to select multiple images</p>
+    <input type="file" id="fileInput" multiple accept="image/*">
+  </label>
+
+  <div style="text-align:center;">
+    <button id="analyzeBtn" disabled>Find Duplicates</button>
+  </div>
+
+  <div id="result"></div>
+</div>
+
+<script>
+const fileInput = document.getElementById("fileInput");
+const analyzeBtn = document.getElementById("analyzeBtn");
+const resultDiv = document.getElementById("result");
+const fileText = document.getElementById("fileText");
+
+let selectedFiles = [];
+
+fileInput.addEventListener("change", () => {
+  selectedFiles = Array.from(fileInput.files);
+  fileText.innerText = `${selectedFiles.length} files selected`;
+  analyzeBtn.disabled = selectedFiles.length === 0;
+});
+
+analyzeBtn.addEventListener("click", async () => {
+  const formData = new FormData();
+  selectedFiles.forEach(f => formData.append("files", f));
+
+  resultDiv.innerHTML = "Processing...";
+
+  const res = await fetch("/analyze", { method: "POST", body: formData });
+  const data = await res.json();
+  renderResults(data);
+});
+
+function renderResults(data) {
+  resultDiv.innerHTML = `<p><b>Total Images:</b> ${data.total_files}</p>`;
+
+  if (data.duplicate_groups.length > 0) {
+    resultDiv.innerHTML += `<div class="section"><h3>Duplicate Images</h3></div>`;
+    data.duplicate_groups.forEach(group => {
+      const div = document.createElement("div");
+      div.className = "images duplicate";
+
+      group.files.forEach(name => {
+        const file = selectedFiles.find(f => f.name === name);
+        if (file) {
+          const img = document.createElement("img");
+          img.src = URL.createObjectURL(file);
+          div.appendChild(img);
+        }
+      });
+
+      resultDiv.appendChild(div);
+    });
+  }
+
+  if (data.unique_images.length > 0) {
+    resultDiv.innerHTML += `<div class="section"><h3>Unique Images</h3></div>`;
+    const div = document.createElement("div");
+    div.className = "images";
+
+    data.unique_images.forEach(item => {
+      const file = selectedFiles.find(f => f.name === item.files[0]);
+      if (file) {
+        const img = document.createElement("img");
+        img.src = URL.createObjectURL(file);
+        div.appendChild(img);
+      }
+    });
+
+    resultDiv.appendChild(div);
+  }
+}
+</script>
+</body>
+</html>
+
